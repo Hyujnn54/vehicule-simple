@@ -44,3 +44,5 @@ mvn test
 ```
 
 Les tests d'intégration démarrent l'application avec H2 et vérifient les DTO, les jointures, la validation, la création et le document OpenAPI.
+
+Pour les explications détaillées sur l'architecture, les annotations, les méthodes K1–K10, les jointures J1–J8 et les essais Swagger, voir [GUIDE_TP.md](GUIDE_TP.md).

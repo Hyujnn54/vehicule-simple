@@ -2,7 +2,7 @@
 
 Ce guide explique l'implementation du TP « DTO Vehicule avec MapStruct, méthodes Keywords, jointures et validation » : organisation, annotations, conversions, requêtes, API, lancement et vérifications.
 
-> **Périmètre de cette version.** Le projet fourni au départ ne contenait que le modèle `Vehicule` et un POM Maven minimal. Le TP supposait le reste de l'application AutoLoc et une base déjà alimentée ; comme ils n'étaient pas présents dans ce dossier, le projet a été rendu autonome avec les entités associées et une base H2 de démonstration. Les étapes pédagogiques sont couvertes, mais H2 et ses exemples ne sont pas la base de données réelle d'un autre projet AutoLoc.
+> **Périmètre de cette version.** Le projet fourni au départ ne contenait que le modèle `Vehicule` et un POM Maven minimal. Une base XAMPP/MariaDB AutoLoc existante a été détectée et cette application s'y connecte maintenant, en respectant les noms des tables, colonnes et enums existants. Les tests gardent leur H2 isolé.
 
 ## 1. Résultat attendu du TP
 
@@ -26,7 +26,7 @@ VehiculeRepository       Spring Data : Keywords et requêtes JPQL
 JPA / Hibernate          relations objet-relationnel
         |
         v
-Base H2 en fichier       données de démonstration
+Base MySQL/MariaDB       base AutoLoc administrée avec phpMyAdmin
 ```
 
 Le contrôleur ne renvoie pas les entités JPA directement : il renvoie des DTO, objets de transfert conçus pour l'API. Cette séparation protège le modèle interne, contrôle les champs exposés et permet d'avoir des représentations différentes pour le détail, les listes et les créations.
@@ -46,7 +46,7 @@ Sous `src/main/java/com/autoloc/vehicule` :
 | `web.controller` | Endpoints HTTP `/api/vehicules`. |
 | `web.exception` | Conversion centralisée des erreurs en réponses HTTP. |
 | `service.exception` | Exceptions métier : ressource absente et immatriculation dupliquée. |
-| `config` | Chargement des données d'exemple dans H2. |
+| `config` | Chargement facultatif des données d'exemple dans la base isolée des tests. |
 
 Les tests d'intégration sont dans `src/test/java/com/autoloc/vehicule`.
 
@@ -62,7 +62,8 @@ Les tests d'intégration sont dans `src/test/java/com/autoloc/vehicule`.
 | `mapstruct` | Annotations déclaratives pour les conversions entre objets. |
 | `mapstruct-processor` | Génère `VehiculeMapperImpl` à la compilation. |
 | `springdoc-openapi-starter-webmvc-ui` | Document OpenAPI et Swagger UI. |
-| `h2` | Base SQL embarquée pour lancer et essayer l'exemple sans serveur de base externe. |
+| `mysql-connector-j` | Connexion JDBC du runtime à MySQL/MariaDB dans XAMPP. |
+| `h2` | Base SQL en mémoire réservée aux tests isolés. |
 | `spring-boot-starter-test` | JUnit, tests Spring et assertions ; portée limitée aux tests. |
 
 Le `maven-compiler-plugin` fixe la cible Java 17 et déclare le processeur MapStruct. Lombok et `lombok-mapstruct-binding` ne sont pas ajoutés, car ces classes n'utilisent pas Lombok : le mapper n'a donc besoin que du processeur MapStruct. Le plugin Spring Boot fournit le lancement de l'application.
@@ -89,7 +90,7 @@ Les constructeurs sans argument protégés satisfont JPA sans les exposer comme 
 
 ### Enums
 
-`CategorieVehicule` contient `CITADINE`, `BERLINE`, `SUV`, `UTILITAIRE`, `MONOSPACE`. `StatutVehicule` contient `DISPONIBLE`, `LOUE`, `EN_MAINTENANCE`. Les noms doivent correspondre exactement aux valeurs transmises dans JSON et les chemins de recherche.
+`CategorieVehicule` contient `CITADINE`, `BERLINE`, `SUV`, `UTILITAIRE`. `StatutVehicule` contient `DISPONIBLE`, `LOUE`, `MAINTENANCE`, conformément aux enums stockés dans la base AutoLoc utilisée. Les noms doivent correspondre exactement aux valeurs transmises dans JSON et les chemins de recherche.
 
 ## 5. DTO : contrat JSON de l'API
 
@@ -235,29 +236,29 @@ La réponse est plate : pas d'objet `agence` imbriqué, ni de réservations, de 
 
 Une map conserve un seul message par champ avec `putIfAbsent`, ce qui rend le JSON de validation court et prévisible même si plusieurs contraintes concernent le même champ.
 
-## 12. Base H2 et données de démonstration
+## 12. Base MySQL/MariaDB administrée par phpMyAdmin
 
-`application.properties` configure :
+`application.properties` configure la connexion à la base AutoLoc existante `autoloc_db_dev` sur `localhost:3306`. Les variables `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` permettent d'utiliser une autre adresse ou des identifiants personnalisés. La configuration par défaut `root` sans mot de passe correspond à une installation XAMPP locale standard ; adapte-la à ta propre installation.
 
-- `jdbc:h2:file:./data/autoloc` : base H2 en fichier. Au premier lancement, H2 crée le dossier `data/` et les fichiers de base ; les enregistrements restent disponibles quand le processus Java s'arrête.
-- `spring.jpa.hibernate.ddl-auto=update` : Hibernate met à jour le schéma au démarrage sans supprimer les tables et leurs données.
+- `jdbc:mysql://localhost:3306/autoloc_db_dev` : connexion au schéma existant de l'application AutoLoc.
+- `spring.jpa.hibernate.ddl-auto=none` : l'application ne crée, ne supprime et ne modifie pas le schéma d'une base existante.
 - `spring.jpa.show-sql=true` et `hibernate.format_sql=true` : affichage du SQL généré et formaté pour observer les requêtes des étapes Keywords et JPQL.
-- `/h2-console` : console navigateur du moteur H2.
+- phpMyAdmin fournit l'interface navigateur pour consulter les tables et données.
 - La route Swagger UI configurée par Springdoc.
 
-`DemoDataConfiguration` est annotée `@Configuration` et fournit un `CommandLineRunner` via `@Bean`. Celui-ci s'exécute au démarrage, ne réinsère pas les données si des véhicules existent déjà, puis crée deux agences, trois équipements, un client, trois véhicules et quelques relations de réservation/maintenance. Ces enregistrements permettent d'essayer les recherches, jointures et compteurs sans saisie initiale. Lors des démarrages suivants, les véhicules et leurs associations restent dans la même base et ne sont pas ajoutés une deuxième fois.
+Vérifie dans phpMyAdmin que la base `autoloc_db_dev` et les tables AutoLoc existent. La base détectée contient déjà les véhicules, agences, équipements et réservations ; une maintenance de démonstration a été ajoutée pour le véhicule `DEMO-TN-005`, afin que J6 ait un résultat correspondant à la date courante. Le chargement de données par `DemoDataConfiguration` est désactivé dans l'application normale et n'est activé que par les propriétés de tests, où H2 est isolée. Ainsi, démarrer l'application n'insère pas de faux véhicules ou d'autres données supplémentaires dans la base AutoLoc.
 
-Console H2 en local :
+Connexion :
 
 | Champ | Valeur |
 |---|---|
-| URL JDBC | `jdbc:h2:file:./data/autoloc` |
-| User | `sa` |
-| Password | vide |
+| URL JDBC | `jdbc:mysql://localhost:3306/autoloc_db_dev?serverTimezone=UTC` |
+| User | `root` par défaut sous XAMPP |
+| Password | vide par défaut sous XAMPP ; à adapter si nécessaire |
 
-Cette console et cette URL sont locales à la démonstration. Elles ne pointent pas vers une instance de base AutoLoc externe. Le dossier `data/` est ignoré par Git pour ne pas versionner les fichiers de base ou les données locales.
+Les tests ont leur propre `src/test/resources/application.properties` : ils remplacent l'URL par `jdbc:h2:mem:autoloc-test` et utilisent `create-drop`. Ils sont donc isolés et ne lisent ni n'écrivent dans MySQL.
 
-Les tests ont leur propre `src/test/resources/application.properties` : ils remplacent l'URL par `jdbc:h2:mem:autoloc-test` et utilisent `create-drop`. Les tests sont donc isolés et ne lisent ni n'écrivent dans le fichier de base conservé par l'application.
+> **Attention :** ne configure pas `create-drop` sur la base AutoLoc si tu veux conserver ses tables et données.
 
 ## 13. Utiliser Swagger UI pour vérifier le TP
 
@@ -302,11 +303,11 @@ mvn spring-boot:run
 
 ## 16. Limites et adaptation à un vrai projet AutoLoc
 
-Ce dépôt est la version autonome destinée à faire tourner et à vérifier le TP dans cet environnement. Sa base persistante est un fichier H2 local avec des exemples ; elle n'est pas connectée à l'ancienne base AutoLoc. Pour l'intégrer à un projet AutoLoc existant :
+Ce dépôt est maintenant configuré pour utiliser la base locale `autoloc_db_dev`. La configuration s'attend à retrouver les tables AutoLoc existantes et ne crée pas ni ne supprime leur schéma.
 
 - conserver les DTO, mapper, service, contrôleur, recherches repository et handler utiles ;
 - adapter les noms des propriétés, enums et associations aux vraies entités de ce projet ;
-- remplacer la configuration H2 et le chargement `DemoDataConfiguration` par la configuration et les données de l'application cible ;
+- conserver la configuration MySQL adaptée au serveur et au schéma disponibles ;
 - ne pas activer `create-drop` sur une base à conserver ;
 - vérifier les dates et cardinalités de `Reservation`/`Maintenance` avec le modèle réel.
 

@@ -20,11 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "vehicules")
+@Table(name = "vehicule")
 public class Vehicule {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_vehicule")
     private Long id;
 
     @Column(nullable = false, unique = true, length = 9)
@@ -51,7 +52,7 @@ public class Vehicule {
     @JoinColumn(name = "agence_id")
     private Agence agence;
 
-    @ManyToMany
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "vehicule_equipement",
             joinColumns = @JoinColumn(name = "vehicule_id"),
             inverseJoinColumns = @JoinColumn(name = "equipement_id"))

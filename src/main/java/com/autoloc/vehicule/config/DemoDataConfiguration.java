@@ -17,12 +17,14 @@ import com.autoloc.vehicule.repository.VehiculeRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 @Configuration
+@ConditionalOnProperty(name = "app.demo-data.enabled", havingValue = "true")
 public class DemoDataConfiguration {
 
     @Bean

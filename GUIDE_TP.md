@@ -26,7 +26,7 @@ VehiculeRepository       Spring Data : Keywords et requêtes JPQL
 JPA / Hibernate          relations objet-relationnel
         |
         v
-Base H2 en mémoire       données de démonstration
+Base H2 en fichier       données de démonstration
 ```
 
 Le contrôleur ne renvoie pas les entités JPA directement : il renvoie des DTO, objets de transfert conçus pour l'API. Cette séparation protège le modèle interne, contrôle les champs exposés et permet d'avoir des représentations différentes pour le détail, les listes et les créations.
@@ -62,7 +62,7 @@ Les tests d'intégration sont dans `src/test/java/com/autoloc/vehicule`.
 | `mapstruct` | Annotations déclaratives pour les conversions entre objets. |
 | `mapstruct-processor` | Génère `VehiculeMapperImpl` à la compilation. |
 | `springdoc-openapi-starter-webmvc-ui` | Document OpenAPI et Swagger UI. |
-| `h2` | Base SQL embarquée en mémoire pour lancer et essayer l'exemple sans serveur de base externe. |
+| `h2` | Base SQL embarquée pour lancer et essayer l'exemple sans serveur de base externe. |
 | `spring-boot-starter-test` | JUnit, tests Spring et assertions ; portée limitée aux tests. |
 
 Le `maven-compiler-plugin` fixe la cible Java 17 et déclare le processeur MapStruct. Lombok et `lombok-mapstruct-binding` ne sont pas ajoutés, car ces classes n'utilisent pas Lombok : le mapper n'a donc besoin que du processeur MapStruct. Le plugin Spring Boot fournit le lancement de l'application.
@@ -239,28 +239,30 @@ Une map conserve un seul message par champ avec `putIfAbsent`, ce qui rend le JS
 
 `application.properties` configure :
 
-- `jdbc:h2:mem:autoloc` : base en mémoire, nommée `autoloc`.
-- `spring.jpa.hibernate.ddl-auto=create-drop` : schéma créé au démarrage puis supprimé à l'arrêt ; ne pas utiliser ce réglage pour conserver les données d'une base réelle.
+- `jdbc:h2:file:./data/autoloc` : base H2 en fichier. Au premier lancement, H2 crée le dossier `data/` et les fichiers de base ; les enregistrements restent disponibles quand le processus Java s'arrête.
+- `spring.jpa.hibernate.ddl-auto=update` : Hibernate met à jour le schéma au démarrage sans supprimer les tables et leurs données.
 - `spring.jpa.show-sql=true` et `hibernate.format_sql=true` : affichage du SQL généré et formaté pour observer les requêtes des étapes Keywords et JPQL.
 - `/h2-console` : console navigateur du moteur H2.
 - La route Swagger UI configurée par Springdoc.
 
-`DemoDataConfiguration` est annotée `@Configuration` et fournit un `CommandLineRunner` via `@Bean`. Celui-ci s'exécute au démarrage, ne réinsère pas les données si des véhicules existent déjà, puis crée deux agences, trois équipements, un client, trois véhicules et quelques relations de réservation/maintenance. Ces enregistrements permettent d'essayer les recherches, jointures et compteurs sans saisie initiale.
+`DemoDataConfiguration` est annotée `@Configuration` et fournit un `CommandLineRunner` via `@Bean`. Celui-ci s'exécute au démarrage, ne réinsère pas les données si des véhicules existent déjà, puis crée deux agences, trois équipements, un client, trois véhicules et quelques relations de réservation/maintenance. Ces enregistrements permettent d'essayer les recherches, jointures et compteurs sans saisie initiale. Lors des démarrages suivants, les véhicules et leurs associations restent dans la même base et ne sont pas ajoutés une deuxième fois.
 
 Console H2 en local :
 
 | Champ | Valeur |
 |---|---|
-| URL JDBC | `jdbc:h2:mem:autoloc` |
+| URL JDBC | `jdbc:h2:file:./data/autoloc` |
 | User | `sa` |
 | Password | vide |
 
-Cette console et cette URL sont locales à la démonstration. Elles ne pointent pas vers une instance de base AutoLoc externe et la base mémoire est réinitialisée au redémarrage.
+Cette console et cette URL sont locales à la démonstration. Elles ne pointent pas vers une instance de base AutoLoc externe. Le dossier `data/` est ignoré par Git pour ne pas versionner les fichiers de base ou les données locales.
+
+Les tests ont leur propre `src/test/resources/application.properties` : ils remplacent l'URL par `jdbc:h2:mem:autoloc-test` et utilisent `create-drop`. Les tests sont donc isolés et ne lisent ni n'écrivent dans le fichier de base conservé par l'application.
 
 ## 13. Utiliser Swagger UI pour vérifier le TP
 
 1. Démarrer l'application avec `mvn spring-boot:run`.
-2. Ouvrir <http://localhost:8080/swagger-ui/index.html>.
+2. Ouvrir <http://localhost:8082/swagger-ui/index.html>.
 3. Déplier l'API, choisir un endpoint puis **Try it out** et **Execute**.
 4. Vérifier le code HTTP et le JSON de réponse. Les SQL exécutés apparaissent dans la console Maven.
 
@@ -300,7 +302,7 @@ mvn spring-boot:run
 
 ## 16. Limites et adaptation à un vrai projet AutoLoc
 
-Ce dépôt est la version autonome destinée à faire tourner et à vérifier le TP dans cet environnement. Pour l'intégrer à un projet AutoLoc existant :
+Ce dépôt est la version autonome destinée à faire tourner et à vérifier le TP dans cet environnement. Sa base persistante est un fichier H2 local avec des exemples ; elle n'est pas connectée à l'ancienne base AutoLoc. Pour l'intégrer à un projet AutoLoc existant :
 
 - conserver les DTO, mapper, service, contrôleur, recherches repository et handler utiles ;
 - adapter les noms des propriétés, enums et associations aux vraies entités de ce projet ;
